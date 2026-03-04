@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Decimal Dino-Snack Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@400;600&display=swap');
+        
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f0fdf4;
+        }
+        
+        .game-font {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        .grid-cell {
+            transition: all 0.3s ease;
+        }
+
+        .filled {
+            background-color: #fbbf24;
+            border: 1px solid #d97706;
+        }
+
+        .empty {
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb;
+        }
+
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .celebrate {
+            animation: bounce 0.5s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div id="game-container" class="max-w-2xl mx-auto bg-white rounded-3xl shadow-xl overflow-hidden border-4 border-green-400">
+        <!-- Header -->
+        <div class="bg-green-400 p-6 text-center text-white">
+            <h1 class="game-font text-3xl md:text-4xl tracking-wide">🦖 Dino-Snack Decimals!</h1>
+            <p class="text-green-900 font-semibold mt-1">Help the Dino count his snacks!</p>
+        </div>
+
+        <!-- Score & Progress -->
+        <div class="flex justify-between items-center px-6 py-4 bg-green-50">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">⭐</span>
+                <span id="score-display" class="font-bold text-xl text-green-700">0</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="level-badge" class="bg-orange-400 text-white px-3 py-1 rounded-full text-sm font-bold uppercase tracking-tighter">Level 1: Tenths</span>
+            </div>
+        </div>
+
+        <!-- Main Game Area -->
+        <div class="p-6 text-center">
+            <div id="instruction-text" class="text-lg font-semibold text-gray-700 mb-6 italic">
+                "How much of the chocolate bar did I eat?"
+            </div>
+
+            <!-- Visual Representation -->
+            <div id="visual-area" class="flex justify-center mb-8 min-h-[160px] items-center">
+                <!-- Content generated via JS -->
+            </div>
+
+            <!-- Input Form -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-blue-50 p-6 rounded-2xl border-2 border-blue-200">
+                <!-- Fraction Input -->
+                <div class="flex flex-col items-center">
+                    <label class="font-bold text-blue-800 mb-2">Write as a Fraction:</label>
+                    <div class="flex flex-col items-center gap-1">
+                        <input type="number" id="fraction-num" class="w-16 h-12 text-center text-xl font-bold border-2 border-blue-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="?">
+                        <div class="w-16 h-1 bg-blue-800 rounded-full"></div>
+                        <input type="number" id="fraction-den" class="w-16 h-12 text-center text-xl font-bold border-2 border-blue-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="?">
+                    </div>
+                </div>
+
+                <!-- Decimal Input -->
+                <div class="flex flex-col items-center justify-center">
+                    <label class="font-bold text-blue-800 mb-2">Write as a Decimal:</label>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="decimal-input" class="w-32 h-16 text-center text-3xl font-bold border-2 border-blue-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.0" inputmode="decimal">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <button id="check-btn" class="mt-8 bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-10 rounded-2xl shadow-lg transform active:scale-95 transition-all text-xl">
+                CHECK ANSWER ✅
+            </button>
+
+            <!-- Feedback Message -->
+            <div id="feedback" class="mt-4 h-8 font-bold text-lg"></div>
+        </div>
+
+        <!-- Footer -->
+        <div class="p-4 bg-gray-50 border-t border-gray-200 text-center text-gray-500 text-sm">
+            Keep practicing! 10 tenths make 1 whole.
+        </div>
+    </div>
+
+    <script>
+        const scoreDisplay = document.getElementById('score-display');
+        const levelBadge = document.getElementById('level-badge');
+        const visualArea = document.getElementById('visual-area');
+        const fractionNum = document.getElementById('fraction-num');
+        const fractionDen = document.getElementById('fraction-den');
+        const decimalInput = document.getElementById('decimal-input');
+        const checkBtn = document.getElementById('check-btn');
+        const feedback = document.getElementById('feedback');
+        const gameContainer = document.getElementById('game-container');
+
+        let score = 0;
+        let currentProblem = {
+            parts: 10,
+            shaded: 0,
+            type: 'tenth' // tenth or hundredth
+        };
+
+        function generateProblem() {
+            // Level logic: 0-5 scores = tenths, 6+ = hundredths
+            if (score < 6) {
+                currentProblem.parts = 10;
+                currentProblem.type = 'tenth';
+                levelBadge.innerText = "Level 1: Tenths";
+                levelBadge.className = "bg-orange-400 text-white px-3 py-1 rounded-full text-sm font-bold uppercase tracking-tighter";
+            } else {
+                currentProblem.parts = 100;
+                currentProblem.type = 'hundredth';
+                levelBadge.innerText = "Level 2: Hundredths";
+                levelBadge.className = "bg-purple-500 text-white px-3 py-1 rounded-full text-sm font-bold uppercase tracking-tighter";
+            }
+
+            currentProblem.shaded = Math.floor(Math.random() * (currentProblem.parts - 1)) + 1;
+            
+            // Clear inputs
+            fractionNum.value = '';
+            fractionDen.value = '';
+            decimalInput.value = '';
+            feedback.innerText = '';
+            
+            renderVisual();
+        }
+
+        function renderVisual() {
+            visualArea.innerHTML = '';
+            
+            if (currentProblem.type === 'tenth') {
+                // Render a bar for tenths
+                const bar = document.createElement('div');
+                bar.className = "flex w-full max-w-md h-20 border-4 border-gray-800 rounded-lg overflow-hidden";
+                for (let i = 0; i < 10; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = `flex-1 border-r border-gray-300 ${i < currentProblem.shaded ? 'filled' : 'empty'}`;
+                    if (i === 9) cell.style.borderRight = 'none';
+                    bar.appendChild(cell);
+                }
+                visualArea.appendChild(bar);
+            } else {
+                // Render a grid for hundredths
+                const grid = document.createElement('div');
+                grid.className = "grid grid-cols-10 gap-0.5 w-48 h-48 border-2 border-gray-800 bg-gray-200 p-0.5";
+                for (let i = 0; i < 100; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = `w-full h-full ${i < currentProblem.shaded ? 'filled' : 'empty'}`;
+                    grid.appendChild(cell);
+                }
+                visualArea.appendChild(grid);
+            }
+        }
+
+        function checkAnswer() {
+            const num = parseInt(fractionNum.value);
+            const den = parseInt(fractionDen.value);
+            const dec = parseFloat(decimalInput.value);
+            
+            const correctFraction = (num === currentProblem.shaded && den === currentProblem.parts);
+            const correctDecimal = (dec === (currentProblem.shaded / currentProblem.parts));
+
+            if (correctFraction && correctDecimal) {
+                score++;
+                scoreDisplay.innerText = score;
+                feedback.innerText = "🎉 GREAT JOB! You got it!";
+                feedback.className = "mt-4 h-8 font-bold text-lg text-green-600 celebrate";
+                
+                checkBtn.disabled = true;
+                setTimeout(() => {
+                    checkBtn.disabled = false;
+                    generateProblem();
+                }, 1500);
+            } else {
+                feedback.innerText = "❌ Not quite! Try again!";
+                feedback.className = "mt-4 h-8 font-bold text-lg text-red-500";
+                gameContainer.classList.add('shake');
+                setTimeout(() => {
+                    gameContainer.classList.remove('shake');
+                }, 500);
+            }
+        }
+
+        checkBtn.addEventListener('click', checkAnswer);
+
+        // Allow 'Enter' key to trigger check
+        [fractionNum, fractionDen, decimalInput].forEach(el => {
+            el.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') checkAnswer();
+            });
+        });
+
+        // Initialize first problem
+        window.onload = generateProblem;
+    </script>
+</body>
+</html>
